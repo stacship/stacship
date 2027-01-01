@@ -239,8 +239,8 @@ case "$scenario" in
     curl -sN "$APP_URL/api/proof/runs/$run/events" >"$watched" & watcher=$!
     start_worker
     wait_for 20 "SELECT count(*) > 0 FROM run_events WHERE kind = 'text'"
-    sleep 0.5
-    grep -q '^event: text' "$watched" || fail "the text didn't reach the watcher while the model was answering"
+    tries=50
+    until grep -q '^event: text' "$watched"; do tries=$((tries - 1)); [ $tries -gt 0 ] || fail "the text didn't reach the watcher while the model was answering"; sleep 0.05; done
     crash "while the model was answering"
     recover "SELECT status = 'completed' FROM workflow_runs WHERE id = '$run'"
 
@@ -450,20 +450,26 @@ ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Server).serve_forever()
     wait_for 5 "SELECT count(*) = 10 FROM project_jobs WHERE status = 'running'"
     sleep 0.5
     crash "while a server was doing 10 jobs"
+    # Usually all 10 are interrupted after they reached the server. But some can be on their way, or done in just that moment.
+    sleep 0.3
+    cut=$(query "SELECT count(*) FROM project_jobs WHERE status = 'running'")
+    twice=$(curl -s "$call" | cut -d' ' -f2)
+    twice=$((twice - $(query "SELECT count(*) FROM project_jobs WHERE status = 'succeeded'")))
+    [ "$cut" -gt 0 ] || fail "no job was interrupted"
     more few 0.2 20
     $bin queue:work --queue=default & second=$!
     recover "SELECT bool_and(status = 'succeeded') FROM project_jobs"
 
     # Each job was done, and only those that nobody could report were done again.
     # A busy computer doesn't always get to the 3 that are allowed.
-    case "$(curl -s "$call")" in "40 50 "[23]" 10") ;; *) fail "jobs, calls, most at once of 'few' and of all: $(curl -s "$call")" ;; esac
+    case "$(curl -s "$call")" in "40 $((40 + twice)) "[23]" 10") ;; *) fail "jobs, calls, most at once of 'few' and of all: $(curl -s "$call")" ;; esac
     outcomes=$(query "SELECT string_agg(outcome || n, ',' ORDER BY outcome) FROM (SELECT outcome, count(*) AS n FROM job_attempts GROUP BY 1) a")
-    [ "$outcomes" = "lease_expired10,succeeded40" ] || fail "$outcomes"
+    [ "$outcomes" = "lease_expired$cut,succeeded40" ] || fail "$outcomes"
     more quick 0 1000
     wait_for 30 "SELECT count(*) = 0 FROM project_jobs WHERE status <> 'succeeded'"
     took=$(query "SELECT round(extract(epoch FROM max(a.finished_at) - min(started_at))::numeric, 1) FROM job_attempts a JOIN project_jobs j ON j.id = job_id WHERE name = 'quick'")
-    case "$(curl -s "$call")" in "1040 1050 "[23]" 10") ;; *) fail "after the short jobs: $(curl -s "$call")" ;; esac
-    say "PASSED: 40 jobs were done, 10 of them again after the crash, never more than 10 at once. 1,000 short jobs took $took s"
+    case "$(curl -s "$call")" in "1040 $((1040 + twice)) "[23]" 10") ;; *) fail "after the short jobs: $(curl -s "$call")" ;; esac
+    say "PASSED: 40 jobs were done, $cut of them were interrupted and $twice asked for twice, never more than 10 at once. 1,000 short jobs took $took s"
     ;;
   schedules)
     reference=$($bin proof:project)
