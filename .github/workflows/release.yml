@@ -25,7 +25,13 @@ jobs:
                   [ "$TAG" = "v$version" ] || { echo "The tag is $TAG, but app/Cargo.toml has $version"; exit 1; }
                   grep -q "^version = \"$version\"$" crates/cli/Cargo.toml || { echo "crates/cli/Cargo.toml has another version"; exit 1; }
                   ! grep "STACSHIP_VERSION:-" deploy/docker/compose.yml | grep -vF "STACSHIP_VERSION:-$version}" || { echo "deploy/docker/compose.yml has another version"; exit 1; }
-            - run: gh release create "$TAG" --draft --verify-tag --title "StacShip ${TAG#v}" --generate-notes
+            # A tag that is sent again replaces what its draft has, and never what was published.
+            - run: |
+                  if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+                    [ "$draft" = true ] || { echo "::error::$TAG is published already. Use a new version"; exit 1; }
+                  else
+                    gh release create "$TAG" --draft --verify-tag --title "StacShip ${TAG#v}" --generate-notes
+                  fi
 
     server:
         name: Server
@@ -49,7 +55,7 @@ jobs:
                   file=stacship-server-${TAG#v}-$(uname -m)
                   deploy/package.sh target/release "pack/$file"
                   tar -C pack --owner=0 --group=0 -czf "$file.tar.gz" "$file"
-                  gh release upload "$TAG" "$file.tar.gz"
+                  gh release upload "$TAG" "$file.tar.gz" --clobber
 
     # The command, for macOS 11 or newer and for every Linux, because it brings all it needs.
     command:
@@ -78,7 +84,7 @@ jobs:
                   mkdir pack && cp "target/${{ matrix.target }}/release/stacship" LICENSE pack/
                   file=stacship-${TAG#v}-${{ matrix.name }}.tar.gz
                   tar -C pack -czf "$file" stacship LICENSE
-                  gh release upload "$TAG" "$file"
+                  gh release upload "$TAG" "$file" --clobber
 
     finish:
         name: Checksums
@@ -90,7 +96,7 @@ jobs:
                   gh release download "$TAG" --dir files --pattern '*.tar.gz'
                   cp deploy/install.sh deploy/cli.sh deploy/docker/compose.yml files/
                   cd files && sha256sum -- * >SHA256SUMS
-                  gh release upload "$TAG" SHA256SUMS install.sh cli.sh compose.yml
+                  gh release upload "$TAG" SHA256SUMS install.sh cli.sh compose.yml --clobber
 
     # As a stranger would, before a person publishes it. Machines of GitHub have a lot already, which the installer refuses.
     try:
@@ -109,6 +115,7 @@ jobs:
                   gh release download "$TAG" --dir "releases/download/$TAG"
                   mkdir releases/latest && cp -R "releases/download/$TAG" releases/latest/download
                   python3 -m http.server 8032 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
+                  curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8032/latest/download/SHA256SUMS
             - name: Install the command
               run: |
                   curl -fsSL http://127.0.0.1:8032/latest/download/cli.sh | STACSHIP_RELEASES=http://127.0.0.1:8032 sh
@@ -125,7 +132,7 @@ jobs:
             - name: Install StacShip and use it
               run: |
                   for part in prepare installs accounts use nothing_new; do
-                    sudo STACSHIP_RELEASES=http://127.0.0.1:8032 FIRST_VERSION="${TAG#v}" bash /opt/install-test/install-test-inside.sh $part
+                    sudo GITHUB_ACTIONS=true STACSHIP_RELEASES=http://127.0.0.1:8032 FIRST_VERSION="${TAG#v}" bash /opt/install-test/install-test-inside.sh $part
                   done
 
     try-on-mac:
@@ -142,6 +149,6 @@ jobs:
                   gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "releases/download/$TAG"
                   mkdir releases/latest && cp -R "releases/download/$TAG" releases/latest/download
                   python3 -m http.server 8032 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
-                  sleep 2
+                  curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:8032/latest/download/SHA256SUMS
                   curl -fsSL http://127.0.0.1:8032/latest/download/cli.sh | STACSHIP_RELEASES=http://127.0.0.1:8032 sh
                   ~/.local/bin/stacship --version

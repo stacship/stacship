@@ -73,7 +73,7 @@ clean_up() {
   psql "$server/postgres" -qc "DROP DATABASE IF EXISTS $name WITH (FORCE)" -c "DROP ROLE IF EXISTS ${name}_backup" 2>/dev/null
 }
 trap clean_up EXIT
-fail() { say "FAILED: $1"; query "SELECT run_id, name, status, tries FROM workflow_steps"; query "SELECT workflow, status, error FROM workflow_runs"; exit 1; }
+fail() { say "FAILED: $1"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::$scenario: $1"; query "SELECT run_id, name, status, tries FROM workflow_steps"; query "SELECT workflow, status, error FROM workflow_runs"; exit 1; }
 wait_for() { # seconds, query that returns t
   tries=$(($1 * 5))
   until [ "$(query "$2")" = t ]; do
@@ -605,7 +605,8 @@ def write(writer):
             continue
         assert (answer.status == 201) == (body == "saved"), (answer.status, text)
         seen["saved" if body == "saved" else "undone"] += many
-        time.sleep(0.02)
+        # Nobody does the jobs. With 10,000 waiting, the next ones would have to wait, too. This makes about 6,000.
+        time.sleep(0.05)
     return seen
 with concurrent.futures.ThreadPoolExecutor(10) as pool:
     seen = sum(pool.map(write, range(10)), collections.Counter())

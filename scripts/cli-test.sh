@@ -37,7 +37,7 @@ clean_up() {
   rm -rf "$work"
 }
 trap clean_up EXIT
-fail() { echo "FAILED: $1"; [ ! -f "$work/out" ] || cat "$work/out"; exit 1; }
+fail() { echo "FAILED: $1"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::$1"; [ ! -f "$work/out" ] || cat "$work/out"; exit 1; }
 stacship() { "$root/target/debug/stacship" "$@"; }
 expect() { # exit code, text in the output, then the command
   code=$1 text=$2; shift 2
