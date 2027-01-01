@@ -1,0 +1,11 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Join {{ team }}</h1>
+    <p>{{ inviter }} invited you to the {{ team }} team on StacShip.</p>
+
+    {{ mail.button("See the invitation", url) }}
+
+    <p>The link works once, for {{ days }} days. If you weren't expecting this, you can ignore it.</p>
+{% endblock %}

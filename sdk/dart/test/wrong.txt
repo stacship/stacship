@@ -1,0 +1,17 @@
+final String due = menu.due;
+final wrong = menu.titel;
+final table = MenuTable.rows;
+final incomplete = MenusTable.row(amount: 1, price: 2, tags: [], details: null);
+final own = MenusTable.row(title: 'x', amount: 1, price: 2, tags: [], details: null, id: 5);
+final OrderStatus status = 'open';
+final change = MenusTable.title.to(5);
+final total = MenuTotalsTable.row();
+final comparedWithNumber = MenusTable.title.eq(5);
+final notListed = MenusTable.status.isIn(['open']);
+final otherTable = app.from(MenusTable.rows).where(MenuTotalsTable.total.eq(1));
+final otherColumn = app.from(MenusTable.rows).select([MenuTotalsTable.total]);
+final otherOrder = app.from(MenusTable.rows).order(MenuTotalsTable.total);
+final otherChange = app.from(MenusTable.rows).update([MenuTotalsTable.total.to(1)]);
+final otherRow = app.from(MenusTable.rows).insert(OrderItemsTable.row(menuId: 1, menuId_: 2));
+final plainMap = app.from(MenusTable.rows).insert({'title': 'x'});
+final signIn = app.auth.signIn(email: 'ann@example.test');

@@ -1,0 +1,14 @@
+# Where the whole server is saved. Copy this to /etc/stacship/backup.env on the server, as root with mode 600, and fill
+# it in there. Use another provider than the server's, so that losing one account never loses both.
+#
+# Keep a copy of this file and of `APP_KEY` in your password manager. Without BACKUP_PASSWORD nobody can read the
+# backup, and without APP_KEY nobody can read the projects' secrets in it.
+
+# Without https://, such as <account>.r2.cloudflarestorage.com
+BACKUP_S3_ENDPOINT=
+BACKUP_S3_REGION=auto
+BACKUP_S3_BUCKET=
+BACKUP_S3_KEY=
+BACKUP_S3_SECRET=
+# Made with: openssl rand -base64 32
+BACKUP_PASSWORD=

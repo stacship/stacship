@@ -1,0 +1,10 @@
+[auth]
+name = "Shared lists"
+
+[buckets.photos]
+max_size = "10 MB"
+types = ["image/*"]
+
+# What both apps watch
+[live]
+tables = ["lists", "members", "items"]

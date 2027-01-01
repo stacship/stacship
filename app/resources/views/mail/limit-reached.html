@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <p>{{ advice }}</p>
+
+    {{ mail.button("See what's used", url) }}
+
+    <p>We'll only write again if it goes down and fills up once more.</p>
+{% endblock %}

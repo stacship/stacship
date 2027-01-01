@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <p><code>{{ error }}</code></p>
+
+    {{ mail.button(button, url) }}
+
+    <p>We write at most once an hour about the same job or agent. You can turn these emails off in
+    <a href="{{ settings_url }}">your account</a>.</p>
+{% endblock %}

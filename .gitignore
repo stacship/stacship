@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+target/
+node_modules/
+.DS_Store
+*.log
+.data/
+.dart_tool/
+# Signs of life, when the server is started from this folder.
+/storage/

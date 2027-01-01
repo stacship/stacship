@@ -1,0 +1,419 @@
+{
+  "tables": [
+    {
+      "name": "Order Items",
+      "view": false,
+      "writable": true,
+      "primary_key": [
+        "menu_id",
+        "menu-id"
+      ],
+      "columns": [
+        {
+          "name": "menu-id",
+          "type": "bigint",
+          "kind": "bigint",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "menu_id",
+          "type": "integer",
+          "kind": "integer",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "class",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "hashCode",
+          "type": "integer",
+          "kind": "integer",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "row",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "json",
+          "type": "jsonb",
+          "kind": "json",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "2nd name",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "it's $5\\",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "日本",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        }
+      ]
+    },
+    {
+      "name": "data",
+      "view": false,
+      "writable": true,
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "kind": "integer",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        }
+      ]
+    },
+    {
+      "name": "db",
+      "view": false,
+      "writable": true,
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "kind": "integer",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        }
+      ]
+    },
+    {
+      "name": "menu_totals",
+      "view": true,
+      "writable": false,
+      "primary_key": [],
+      "columns": [
+        {
+          "name": "status",
+          "type": "\"order status\"",
+          "kind": "enum",
+          "list": false,
+          "enum": {
+            "name": "order status",
+            "values": [
+              "open",
+              "in progress",
+              "class",
+              "length",
+              "",
+              "2nd",
+              "it's $5",
+              "Größe",
+              "日本"
+            ]
+          },
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "total",
+          "type": "numeric",
+          "kind": "numeric",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        }
+      ]
+    },
+    {
+      "name": "menus",
+      "comment": "What people can order\nEvery day",
+      "view": false,
+      "writable": true,
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "kind": "bigint",
+          "list": false,
+          "nullable": false,
+          "has_default": true,
+          "read_only": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "kind": "text",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "status",
+          "type": "\"order status\"",
+          "kind": "enum",
+          "list": false,
+          "enum": {
+            "name": "order status",
+            "values": [
+              "open",
+              "in progress",
+              "class",
+              "length",
+              "",
+              "2nd",
+              "it's $5",
+              "Größe",
+              "日本"
+            ]
+          },
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        },
+        {
+          "name": "history",
+          "type": "\"order status\"[]",
+          "kind": "enum",
+          "list": true,
+          "enum": {
+            "name": "order status",
+            "values": [
+              "open",
+              "in progress",
+              "class",
+              "length",
+              "",
+              "2nd",
+              "it's $5",
+              "Größe",
+              "日本"
+            ]
+          },
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "kind": "enum",
+          "list": false,
+          "enum": {
+            "name": "color",
+            "values": [
+              "red"
+            ]
+          },
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "amount",
+          "type": "positive",
+          "kind": "integer",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "price",
+          "type": "numeric(8,2)",
+          "kind": "numeric",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "tax",
+          "type": "numeric",
+          "kind": "numeric",
+          "list": false,
+          "nullable": true,
+          "has_default": true,
+          "read_only": true
+        },
+        {
+          "name": "rate",
+          "type": "real",
+          "kind": "float",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "rates",
+          "type": "double precision[]",
+          "kind": "float",
+          "list": true,
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        },
+        {
+          "name": "paid",
+          "type": "boolean",
+          "kind": "boolean",
+          "list": false,
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        },
+        {
+          "name": "tags",
+          "type": "text[]",
+          "kind": "text",
+          "list": true,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "grid",
+          "type": "integer[]",
+          "kind": "json",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "place",
+          "type": "place",
+          "kind": "json",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "kind": "json",
+          "list": false,
+          "nullable": false,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "notes",
+          "type": "json[]",
+          "kind": "json",
+          "list": true,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "due",
+          "comment": "The last day */ `$x`\r} broken",
+          "type": "date",
+          "kind": "text",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "kind": "timestamptz",
+          "list": false,
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        },
+        {
+          "name": "item",
+          "type": "timestamp with time zone[]",
+          "kind": "timestamptz",
+          "list": true,
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        },
+        {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "kind": "timestamptz",
+          "list": false,
+          "nullable": true,
+          "has_default": false,
+          "read_only": false
+        }
+      ]
+    },
+    {
+      "name": "order_items",
+      "view": false,
+      "writable": true,
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "kind": "text",
+          "list": false,
+          "nullable": false,
+          "has_default": true,
+          "read_only": false
+        }
+      ]
+    }
+  ]
+}

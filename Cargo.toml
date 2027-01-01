@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["app", "crates/cli", "crates/protocol", "crates/runtime"]
+# Agents build for wasm32 with their own size-focused profile.
+exclude = ["crates/stacship", "crates/stacship-macros", "examples", "vendor"]
+
+# With a limit for the length of a message. See its README.md.
+[patch.crates-io]
+tokio-postgres = { path = "vendor/tokio-postgres" }
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Compiling agents is far too slow without optimization, even in tests.
+[profile.dev.package.cranelift-codegen]
+opt-level = 2
+[profile.dev.package.regalloc2]
+opt-level = 2
+
+# Every login to Postgres hashes a password thousands of times.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+# So does every sign-in of an app's user, on purpose.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

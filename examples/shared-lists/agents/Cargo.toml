@@ -1,0 +1,28 @@
+# This project's agents: one Rust package, compiled to WebAssembly by `stacship agents build`.
+
+[package]
+name = "agents"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+# Written by `stacship`, so it fits the installed version. Its documentation is in `.stacship/stacship/src/lib.rs`.
+stacship = { path = ".stacship/stacship" }
+
+# A smaller file loads faster and uses less memory.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+[workspace]
+exclude = [".stacship"]

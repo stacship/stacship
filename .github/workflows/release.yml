@@ -1,0 +1,147 @@
+# Builds a version for servers once it has a tag, such as v0.1.0. The release stays a draft until a person publishes it, and
+# only then do `install.sh`, `cli.sh`, `compose.yml` and `stacship-server update` find it.
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: write
+
+env:
+    GH_TOKEN: ${{ github.token }}
+    TAG: ${{ github.ref_name }}
+
+jobs:
+    draft:
+        name: Draft
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Compare the tag with the version
+              run: |
+                  version=$(sed -n 's/^version = "\(.*\)"$/\1/p' app/Cargo.toml | head -1)
+                  [ "$TAG" = "v$version" ] || { echo "The tag is $TAG, but app/Cargo.toml has $version"; exit 1; }
+                  grep -q "^version = \"$version\"$" crates/cli/Cargo.toml || { echo "crates/cli/Cargo.toml has another version"; exit 1; }
+                  ! grep "STACSHIP_VERSION:-" deploy/docker/compose.yml | grep -vF "STACSHIP_VERSION:-$version}" || { echo "deploy/docker/compose.yml has another version"; exit 1; }
+            - run: gh release create "$TAG" --draft --verify-tag --title "StacShip ${TAG#v}" --generate-notes
+
+    server:
+        name: Server
+        needs: draft
+        strategy:
+            matrix:
+                # Programs from here run on Ubuntu 24.04 and everything newer.
+                os: [ubuntu-24.04, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 90
+        steps:
+            - uses: actions/checkout@v7
+            - uses: dtolnay/rust-toolchain@stable
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: 1.3.14
+            - run: bun install --frozen-lockfile && bun --bun run build
+              working-directory: app
+            - run: cargo build --locked --release -p app --bin app
+            - run: |
+                  file=stacship-server-${TAG#v}-$(uname -m)
+                  deploy/package.sh target/release "pack/$file"
+                  tar -C pack --owner=0 --group=0 -czf "$file.tar.gz" "$file"
+                  gh release upload "$TAG" "$file.tar.gz"
+
+    # The command, for macOS 11 or newer and for every Linux, because it brings all it needs.
+    command:
+        name: Command
+        needs: draft
+        strategy:
+            matrix:
+                include:
+                    - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, name: linux-x86_64 }
+                    - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: linux-aarch64 }
+                    - { os: macos-15, target: aarch64-apple-darwin, name: macos-aarch64 }
+                    - { os: macos-15, target: x86_64-apple-darwin, name: macos-x86_64 }
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 45
+        env:
+            MACOSX_DEPLOYMENT_TARGET: '11.0'
+        steps:
+            - uses: actions/checkout@v7
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ matrix.target }}
+            - if: runner.os == 'Linux'
+              run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
+            - run: cargo build --locked --release -p stacship-cli --target ${{ matrix.target }}
+            - run: |
+                  mkdir pack && cp "target/${{ matrix.target }}/release/stacship" LICENSE pack/
+                  file=stacship-${TAG#v}-${{ matrix.name }}.tar.gz
+                  tar -C pack -czf "$file" stacship LICENSE
+                  gh release upload "$TAG" "$file"
+
+    finish:
+        name: Checksums
+        needs: [server, command]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - run: |
+                  gh release download "$TAG" --dir files --pattern '*.tar.gz'
+                  cp deploy/install.sh deploy/cli.sh deploy/docker/compose.yml files/
+                  cd files && sha256sum -- * >SHA256SUMS
+                  gh release upload "$TAG" SHA256SUMS install.sh cli.sh compose.yml
+
+    # As a stranger would, before a person publishes it. Machines of GitHub have a lot already, which the installer refuses.
+    try:
+        name: Try it
+        needs: finish
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-24.04, ubuntu-24.04-arm]
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v7
+            - name: Serve the draft from here
+              run: |
+                  gh release download "$TAG" --dir "releases/download/$TAG"
+                  mkdir releases/latest && cp -R "releases/download/$TAG" releases/latest/download
+                  python3 -m http.server 8032 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
+            - name: Install the command
+              run: |
+                  curl -fsSL http://127.0.0.1:8032/latest/download/cli.sh | STACSHIP_RELEASES=http://127.0.0.1:8032 sh
+                  ~/.local/bin/stacship --version
+            - name: Make it an empty server
+              run: |
+                  sudo apt-get purge -yq 'postgresql*' 'docker*' 'containerd*' 'moby*' 'nginx*' 'apache2*' >/dev/null
+                  sudo rm -rf /etc/postgresql /var/lib/postgresql
+                  sudo install -d -o "$(id -u)" /opt/install-test
+                  cp scripts/install-test-inside.sh ~/.local/bin/stacship /opt/install-test/
+                  cd /opt/install-test
+                  openssl req -x509 -newkey rsa:2048 -nodes -keyout authority.key -out authority.crt -days 30 -subj "/CN=Install test" \
+                    -addext basicConstraints=critical,CA:TRUE,pathlen:1 -addext keyUsage=critical,keyCertSign,cRLSign 2>/dev/null
+            - name: Install StacShip and use it
+              run: |
+                  for part in prepare installs accounts use nothing_new; do
+                    sudo STACSHIP_RELEASES=http://127.0.0.1:8032 FIRST_VERSION="${TAG#v}" bash /opt/install-test/install-test-inside.sh $part
+                  done
+
+    try-on-mac:
+        name: Try the command on a Mac
+        needs: finish
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [macos-15, macos-15-intel]
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 10
+        steps:
+            - run: |
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "releases/download/$TAG"
+                  mkdir releases/latest && cp -R "releases/download/$TAG" releases/latest/download
+                  python3 -m http.server 8032 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
+                  sleep 2
+                  curl -fsSL http://127.0.0.1:8032/latest/download/cli.sh | STACSHIP_RELEASES=http://127.0.0.1:8032 sh
+                  ~/.local/bin/stacship --version

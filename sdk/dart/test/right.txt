@@ -1,0 +1,15 @@
+final menus = app.from(MenusTable.rows);
+final Future<Rows<MenusRow>> page = menus.where(MenusTable.status.eq(OrderStatus.open)).order(MenusTable.price, desc: true).limit(20).get();
+final Future<MenusRow?> first = menus.where(MenusTable.due.eq(null)).first();
+final Future<Rows<Map<String, dynamic>>> some = menus.select([MenusTable.id, MenusTable.title]).get();
+final Future<int> count = menus.insert(MenusTable.row(title: 'Tea', amount: 1, price: 2, tags: [], details: null));
+final Future<MenusRow> added = menus.returning().insert(MenusTable.row(title: 'Tea', amount: 1, price: 2, tags: [], details: null));
+final Future<int> changed = menus.where(MenusTable.id.eq(5)).update([MenusTable.due.to(null), MenusTable.status.to(OrderStatus.x2nd)]);
+final Stream<List<MenusRow>> live = menus.live();
+final Stream<User?> people = app.auth.changes;
+Stream<List<int>> openRead([int? start, int? end]) => const Stream.empty();
+final photo = app.files('photos').uploadFrom('film.mp4', openRead, size: 5, onProgress: (share) => print(share));
+final page_ = app.auth.signInWith(SignInProvider.google, redirectUrl: 'com.example.shop:/welcome');
+final work = app.jobs.work({'render': (job, lost) => job.input}, atOnce: 4);
+final job = readJob(headers: {}, body: '', secret: '');
+final named = app.from(DbTable.named('orders')).where(DbTable.named('orders').column<String>('title').eq('x')).get();

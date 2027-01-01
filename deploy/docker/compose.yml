@@ -1,0 +1,148 @@
+# StacShip on your own computer, to try it. In a folder of its own:
+#
+#   curl -fLO https://github.com/stacship/stacship/releases/latest/download/compose.yml
+#   docker compose up -d --wait
+#   docker compose exec web stacship-server accounts:invite ada@example.com
+#
+# The last one prints a link for your account. Then StacShip is at http://localhost:8080.
+#
+# Only for trying: without HTTPS, only for this computer, and without a backup elsewhere. For real use, install it on a server:
+# https://github.com/stacship/stacship/blob/main/docs/23-running-a-server.md
+#
+# Settings of your own, such as SMTP_HOST, go into a file `stacship.env` next to this one. STACSHIP_PORT and
+# STACSHIP_FILES_PORT are for other ports, for example in a file `.env`. More:
+# https://github.com/stacship/stacship/blob/main/docs/28-docker.md
+name: stacship
+
+x-part: &part
+  image: stacship:${STACSHIP_VERSION:-0.1.0}
+  pull_policy: never
+  user: nobody
+  # The address of a file has to be the same in here and in your browser. So all parts share the network of `base`, and
+  # localhost means the same everywhere.
+  network_mode: service:base
+  restart: unless-stopped
+  init: true
+  mem_limit: 512m
+  volumes: ["keys:/keys:ro", "state:/state"]
+  # Postgres's image, which this one is built on, would get an empty volume for each part.
+  tmpfs: [/var/lib/postgresql]
+  env_file: [{ path: stacship.env, required: false }]
+  environment: &settings
+    APP_NAME: StacShip
+    APP_ENV: production
+    APP_BASE_PATH: /opt/stacship
+    APP_URL: http://localhost:${STACSHIP_PORT:-8080}
+    SERVER_HOST: 0.0.0.0
+    SERVER_PORT: ${STACSHIP_PORT:-8080}
+    SERVER_STATE: /state
+    LOG_CHANNEL: stderr
+    # With huge pages, each part would take about twice the memory.
+    MIMALLOC_ALLOW_THP: 0
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    AWS_ENDPOINT: http://localhost:${STACSHIP_FILES_PORT:-3900}
+    AWS_DEFAULT_REGION: garage
+    AWS_BUCKET: stacship
+    AWS_USE_PATH_STYLE_ENDPOINT: "true"
+  depends_on:
+    base: { condition: service_healthy }
+    prepare: { condition: service_completed_successfully }
+
+services:
+  # Makes the keys, once, and then only holds the network.
+  base:
+    image: stacship:${STACSHIP_VERSION:-0.1.0}
+    build:
+      context: .
+      args:
+        VERSION: ${STACSHIP_VERSION:-0.1.0}
+        RELEASES: ${STACSHIP_RELEASES:-https://github.com/stacship/stacship/releases}
+      # Built on Postgres's image, because StacShip needs pg_dump of the same version. The database below uses the same layers,
+      # so they are only loaded once.
+      dockerfile_inline: |
+        ARG TARGETARCH
+        FROM scratch AS server-amd64
+        ARG VERSION RELEASES
+        ADD $$RELEASES/download/v$$VERSION/stacship-server-$$VERSION-x86_64.tar.gz /server.tar.gz
+        FROM scratch AS server-arm64
+        ARG VERSION RELEASES
+        ADD $$RELEASES/download/v$$VERSION/stacship-server-$$VERSION-aarch64.tar.gz /server.tar.gz
+        FROM server-$$TARGETARCH AS server
+
+        FROM postgres:18 AS checked
+        ARG VERSION RELEASES
+        ADD $$RELEASES/download/v$$VERSION/SHA256SUMS /load/SHA256SUMS
+        COPY --from=server /server.tar.gz /load/server.tar.gz
+        RUN set -e; cd /load; sum=$$(sha256sum <server.tar.gz | cut -d' ' -f1); \
+          grep -q "^$$sum  stacship-server-$$VERSION-" SHA256SUMS || { echo "What was loaded isn't what the release says." >&2; exit 1; }; \
+          mkdir /opt/stacship; tar -C /opt/stacship --no-same-owner --strip-components=1 -xzf server.tar.gz
+
+        FROM postgres:18
+        RUN --mount=type=tmpfs,target=/var/lib/apt/lists apt-get update -q && apt-get install -yq --no-install-recommends ca-certificates
+        COPY --from=dxflrs/garage:v2.6.0 /garage /usr/local/bin/garage
+        COPY --from=checked /opt/stacship /opt/stacship
+        RUN ln -s /opt/stacship/deploy/docker/start.sh /usr/local/bin/stacship-server
+        WORKDIR /opt/stacship
+        ENTRYPOINT ["stacship-server"]
+    command: base
+    init: true
+    restart: unless-stopped
+    volumes: ["keys:/keys", "state:/state", "files:/files"]
+    tmpfs: [/var/lib/postgresql]
+    ports:
+      - 127.0.0.1:${STACSHIP_PORT:-8080}:${STACSHIP_PORT:-8080}
+      - 127.0.0.1:${STACSHIP_FILES_PORT:-3900}:${STACSHIP_FILES_PORT:-3900}
+    healthcheck: { test: ["CMD", "test", "-f", "/run/ready"], interval: 1s, retries: 60 }
+
+  db:
+    image: postgres:18
+    network_mode: service:base
+    restart: unless-stopped
+    mem_limit: 512m
+    environment: { POSTGRES_PASSWORD_FILE: /keys/postgres, POSTGRES_DB: stacship }
+    volumes: ["keys:/keys:ro", "db:/var/lib/postgresql"]
+    # Through the network, because it answers on its socket already while it's still being set up.
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], interval: 2s, retries: 60 }
+    depends_on:
+      base: { condition: service_healthy }
+
+  storage:
+    <<: *part
+    command: storage
+    mem_limit: 256m
+    volumes: ["keys:/keys:ro", "files:/files"]
+    environment: { FILES_PORT: "${STACSHIP_FILES_PORT:-3900}" }
+    healthcheck: { test: ["CMD", "stacship-server", "is-open", "${STACSHIP_FILES_PORT:-3900}"], interval: 2s, retries: 60 }
+    depends_on:
+      base: { condition: service_healthy }
+
+  # Tables and the bucket, also after an update.
+  prepare:
+    <<: *part
+    command: prepare
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
+
+  web:
+    <<: *part
+    command: [serve, --quiet]
+    healthcheck: { test: ["CMD", "stacship-server", "is-open", "${STACSHIP_PORT:-8080}"], interval: 2s, retries: 60 }
+
+  jobs:
+    <<: *part
+    command: ["queue:work", "--queue=default", --quiet]
+
+  agents:
+    <<: *part
+    command: ["queue:work", "--queue=agents,runs", "--concurrency=4", --quiet]
+    environment: { <<: *settings, MIMALLOC_PURGE_DELAY: 0 }
+
+  scheduler:
+    <<: *part
+    command: ["schedule:work", --quiet]
+
+volumes: { keys: , db: , files: , state: }

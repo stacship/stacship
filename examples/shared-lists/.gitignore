@@ -1,0 +1,8 @@
+*.env
+# Written by `stacship init`. In a project of your own, commit them.
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.mcp.json
+/agents/.stacship/
+/agents/target/

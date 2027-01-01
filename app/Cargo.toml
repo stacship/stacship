@@ -1,0 +1,55 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+# Beta: pinned exactly, see docs/02-vision.md.
+laravel-rust = { version = "=0.6.0", features = ["ai", "database-postgres", "s3"] }
+# Emails through any mail server, which the framework doesn't have.
+lettre = { version = "0.11.27", default-features = false, features = [
+    "smtp-transport",
+    "pool",
+    "tokio1-rustls",
+    "aws-lc-rs",
+    "rustls-platform-verifier",
+] }
+mimalloc = "0.1"
+# Hashes the passwords of customers' users, in memory that goes straight back to the system.
+argon2 = "0.6"
+memmap2 = "0.9"
+hex = "0.4"
+# Tokens of customers' users, signed with the same cryptography that the HTTP clients already bring.
+aws-lc-rs = "1"
+base64 = "0.23"
+# When schedules are due, also when the clocks change.
+croner = { version = "5.1", default-features = false, features = ["jiff"] }
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
+form_urlencoded = "1"
+futures-util = "0.3"
+percent-encoding = "2"
+# Hashes project passwords, so Postgres never receives the password itself.
+postgres-protocol = "0.6"
+# How full the disk is.
+rustix = { version = "1.1", default-features = false, features = ["fs", "std"] }
+sha2 = "0.11"
+stacship-runtime = { path = "../crates/runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+serde_urlencoded = "0.7"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+jsonschema = { version = "0.67", default-features = false }
+# A mail server with encryption, in `tests/smtp.rs`.
+rustls-pki-types = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs"] }

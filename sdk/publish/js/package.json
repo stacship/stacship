@@ -1,0 +1,21 @@
+{
+  "name": "@stacship/sdk",
+  "version": "0.1.0",
+  "description": "The TypeScript SDK of StacShip: rows, sign-in, files, agents, jobs and live updates",
+  "license": "MIT",
+  "author": "Zubair Naeem",
+  "homepage": "https://github.com/stacship/stacship-js#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/stacship/stacship-js.git" },
+  "bugs": "https://github.com/stacship/stacship-js/issues",
+  "keywords": ["stacship", "backend", "agents", "postgres", "realtime"],
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": { "types": "./dist/client.d.ts", "default": "./dist/client.js" } },
+  "types": "./dist/client.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "bun build.ts",
+    "check": "bun build.ts --check && bun --bun node_modules/typescript/bin/tsc -p test && bun test"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}

@@ -1,0 +1,49 @@
+name: Something doesn't work
+description: An error, a wrong result, or docs that aren't true
+labels: [bug]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              **Remove keys, passwords, tokens and addresses of people** before you paste something. Everyone can read this.
+    - type: textarea
+      id: what
+      attributes:
+          label: What happened, and what did you expect?
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: How can we repeat it?
+          description: The smallest table, agent, request or command that shows it.
+          placeholder: |
+              1. A project with this migration: …
+              2. `stacship deploy`
+              3. …
+      validations:
+          required: true
+    - type: textarea
+      id: error
+      attributes:
+          label: The error, as text
+          description: API errors have a `code`, a `message` and a `fix`. On a server, `journalctl -u 'stacship-*' -o cat -n 50` has the log.
+          render: text
+    - type: input
+      id: version
+      attributes:
+          label: Version of StacShip
+          description: In the account menu of the dashboard, or the commit you built.
+      validations:
+          required: true
+    - type: dropdown
+      id: where
+      attributes:
+          label: Where does it run?
+          options:
+              - On my computer, for development
+              - On an Ubuntu server, Intel or AMD
+              - On an Ubuntu server, Arm
+              - Somewhere else
+      validations:
+          required: true

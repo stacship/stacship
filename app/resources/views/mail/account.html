@@ -1,0 +1,16 @@
+{% extends "laravel::mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block header %}{% endblock %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    {% if code %}
+        {% call mail.panel() %}<strong style="font-size: 28px; letter-spacing: 0.2em;">{{ code }}</strong>{% endcall %}
+        <p>It works once, for {{ minutes }} minutes.</p>
+    {% endif %}
+    <p>{{ note }}</p>
+{% endblock %}
+
+{% block footer %}{% call mail.footer() %}{{ app }}{% if shared %}, sent by StacShip{% endif %}{% endcall %}{% endblock %}

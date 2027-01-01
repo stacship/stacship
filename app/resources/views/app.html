@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fdfdfd">
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212">
+        <script>
+            // Before anything shows, so that the page doesn't flash. resources/js/composables/useTheme.ts uses it too.
+            window.showTheme = (theme) => {
+                document.documentElement.dataset.theme = theme;
+                const [light, dark] = document.querySelectorAll('meta[name=theme-color]');
+                light.content = theme === 'dark' ? '#121212' : '#fdfdfd';
+                dark.content = theme === 'light' ? '#fdfdfd' : '#121212';
+            };
+            try {
+                showTheme(localStorage.getItem('stacship.theme') ?? 'system');
+            } catch {
+                // Without storage it follows the computer.
+            }
+        </script>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+        {{ vite("resources/js/app.ts", "resources/js/pages/" ~ page.component ~ ".vue") }}
+        {{ inertia_head }}
+    </head>
+    <body>
+        {{ inertia }}
+    </body>
+</html>

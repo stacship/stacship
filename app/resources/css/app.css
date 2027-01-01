@@ -1,0 +1,324 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+
+/* Rules for using these: docs/07-design.md. The accent is never a text color. The first color is
+   for light, the second for dark. */
+@theme {
+    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+    --color-page: light-dark(#fdfdfd, #121212);
+    --color-surface: light-dark(#f7f7f7, #191919);
+    --color-raised: light-dark(#ffffff, #212121);
+    --color-line: light-dark(#e6e6e6, #383838);
+    --color-ink: light-dark(#1c1c1c, #ededed);
+    --color-muted: light-dark(#6b6b6b, #a3a3a3);
+    --color-accent: #d4f51e;
+    --color-accent-strong: #c7e80f;
+    /* The same in both, because the accent is. */
+    --color-on-accent: #1c1c1c;
+    /* The light at the edges near the mouse. */
+    --color-glow: light-dark(#a9c60a, #d4f51e);
+    --color-shade: light-dark(rgb(28 28 28 / 0.2), rgb(0 0 0 / 0.6));
+
+    --color-success: light-dark(#17693a, #6fd394);
+    --color-success-soft: light-dark(#e8f5ec, #15301f);
+    --color-warning: light-dark(#855000, #f0b95a);
+    --color-warning-soft: light-dark(#fdf3dc, #35270d);
+    --color-danger: light-dark(#b3261e, #ff938b);
+    --color-danger-soft: light-dark(#fdeceb, #401c1a);
+
+    --shadow-float:
+        0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3)),
+        0 16px 40px -16px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+
+    /* Quick at first, then settles. Leaving is faster than arriving. */
+    --ease-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+    --animate-fade-in: fade-in 220ms var(--ease-smooth);
+    --animate-fade-out: fade-out 140ms ease-in forwards;
+    --animate-pop-in: pop-in 260ms var(--ease-smooth);
+    --animate-pop-out: pop-out 140ms ease-in forwards;
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+
+    /* A name of its own, because the same one wouldn't start again. */
+    @keyframes fade-out {
+        to {
+            opacity: 0;
+        }
+    }
+
+    @keyframes pop-in {
+        from {
+            opacity: 0;
+            transform: translateY(var(--pop-from, -0.5rem)) scale(0.98);
+        }
+    }
+
+    @keyframes pop-out {
+        to {
+            opacity: 0;
+            transform: translateY(calc(var(--pop-from, -0.5rem) / 2)) scale(0.98);
+        }
+    }
+}
+
+@layer base {
+    /* Without a choice, or with `system`, it follows the computer. Set in resources/views/app.html. */
+    html {
+        color-scheme: light dark;
+
+        &[data-theme='light'] {
+            color-scheme: light;
+        }
+
+        &[data-theme='dark'] {
+            color-scheme: dark;
+        }
+
+        scrollbar-color: var(--color-line) transparent;
+    }
+
+    ::selection {
+        background: var(--color-ink);
+        color: var(--color-page);
+    }
+
+    body {
+        @apply bg-page text-ink font-sans antialiased;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* The drawings of @lucasmarkes/hairline, see components/LineFigure.vue. */
+@layer components {
+    .line-figure {
+        --hairline-plate: var(--color-page);
+        --hairline-hi: var(--color-ink);
+        --hairline-edge: var(--color-ink);
+        --hairline-mid: color-mix(in oklab, var(--color-muted) 70%, var(--color-page));
+        --hairline-lo: color-mix(in oklab, var(--color-muted) 30%, var(--color-page));
+    }
+}
+
+/* The terms and the other legal pages. */
+@layer components {
+    .legal-text {
+        @apply grid gap-4 leading-relaxed;
+
+        :is(p, ul) {
+            @apply max-w-[68ch];
+        }
+
+        ul {
+            @apply grid list-disc gap-2 pl-5;
+
+            &::marker,
+            li::marker {
+                color: var(--color-muted);
+            }
+        }
+
+        strong {
+            @apply font-medium;
+        }
+
+        a {
+            @apply underline underline-offset-4;
+        }
+    }
+}
+
+/* The width of every public page. */
+@utility site-width {
+    @apply mx-auto w-full max-w-[1312px] px-5 md:px-8;
+}
+
+/* Motion of the public pages. What starts it: lib/reveal.ts and composables/usePointerLight.ts. */
+@layer components {
+    [data-reveal='wait'],
+    [data-parts='wait'] [data-part] {
+        opacity: 0;
+    }
+
+    [data-reveal='in'] {
+        animation: rise 800ms var(--ease-smooth) var(--wait, 0ms) backwards;
+    }
+
+    [data-parts='in'] [data-part] {
+        animation: rise 500ms var(--ease-smooth) var(--wait, 0ms) backwards;
+    }
+
+    [data-parts='in'] [data-part='draw'] {
+        transform-origin: left;
+        animation: draw var(--for, 500ms) linear var(--wait, 0ms) backwards;
+    }
+
+    [data-parts='in'] [data-part='pop'] {
+        animation: pop 400ms var(--ease-smooth) var(--wait, 0ms) backwards;
+    }
+
+    /* Edges that light up near the mouse. `grid` is for cards that only have lines between them. */
+    [data-glow] {
+        --edge: radial-gradient(16rem circle at var(--x, -99rem) var(--y, -99rem), var(--color-glow), transparent);
+
+        border-color: transparent;
+        background:
+            linear-gradient(var(--color-raised), var(--color-raised)) padding-box,
+            var(--edge) border-box,
+            linear-gradient(var(--color-line), var(--color-line)) border-box;
+    }
+
+    [data-glow='grid'] {
+        background:
+            var(--edge) border-box,
+            linear-gradient(var(--color-line), var(--color-line)) border-box;
+    }
+
+    /* The dots stay where they are on the page, and only the hole that shows them moves. */
+    .pointer-light {
+        --size: 30rem;
+
+        position: absolute;
+        z-index: -10;
+        top: calc(var(--size) / -2);
+        left: calc(var(--size) / -2);
+        width: var(--size);
+        height: var(--size);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(var(--x, 0), var(--y, 0));
+        transition: opacity 400ms;
+        background: radial-gradient(circle, var(--color-muted) 1px, transparent 1.5px);
+        background-position: calc(-1 * var(--x, 0px)) calc(-1 * var(--y, 0px));
+        background-size: 1.5rem 1.5rem;
+        mask: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+
+        [data-lit] > & {
+            opacity: 1;
+        }
+    }
+
+    /* The ship of the logo rocks while the mouse is on it. */
+    .logo-ship {
+        transform-origin: 50% 78%;
+
+        a:hover & {
+            animation: rock 1.8s ease-in-out infinite;
+        }
+    }
+
+    /* Drawings move a little slower than the page. */
+    @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: view()) {
+            .drift {
+                animation: drift linear both;
+                animation-timeline: view();
+            }
+        }
+    }
+}
+
+/* A row whose lower line is drawn while the mouse is on it. */
+@utility row-line {
+    position: relative;
+
+    &::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: -1px;
+        left: 0;
+        height: 1px;
+        background: var(--color-ink);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 500ms var(--ease-smooth);
+    }
+
+    @media (hover: hover) {
+        &:hover::after {
+            transform: scaleX(1);
+        }
+    }
+}
+
+/* A button that comes closer, and gives way when it's pressed. */
+@utility lift {
+    transition:
+        background-color 150ms,
+        translate 250ms var(--ease-smooth),
+        scale 150ms var(--ease-smooth) !important;
+
+    @media (hover: hover) {
+        &:hover {
+            translate: 0 -2px;
+        }
+    }
+
+    &:active {
+        translate: 0 0;
+        scale: 0.97;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(1.75rem);
+    }
+}
+
+@keyframes draw {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+@keyframes pop {
+    from {
+        opacity: 0;
+        transform: scale(0);
+    }
+}
+
+@keyframes drift {
+    from {
+        transform: translateY(1rem);
+    }
+
+    to {
+        transform: translateY(-1rem);
+    }
+}
+
+@keyframes rock {
+    25% {
+        transform: rotate(-6deg) translateY(-2%);
+    }
+
+    75% {
+        transform: rotate(6deg) translateY(1%);
+    }
+}
