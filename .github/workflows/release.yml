@@ -124,6 +124,9 @@ jobs:
               run: |
                   sudo apt-get purge -yq 'postgresql*' 'docker*' 'containerd*' 'moby*' 'nginx*' 'apache2*' >/dev/null
                   sudo rm -rf /etc/postgresql /var/lib/postgresql
+                  # The image for Arm is made by others, and may have Docker without its package.
+                  hash -r; while found=$(command -v docker); do sudo rm "$found"; hash -r; done
+                  sudo ss -Hltnp '( sport = :80 or sport = :443 )' | sed 's/^/::error::still here: /'
                   sudo install -d -o "$(id -u)" /opt/install-test
                   cp scripts/install-test-inside.sh ~/.local/bin/stacship /opt/install-test/
                   cd /opt/install-test

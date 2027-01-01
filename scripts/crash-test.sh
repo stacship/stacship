@@ -1,6 +1,7 @@
 #!/bin/sh
 # Kill a worker in the middle of its work, start another, and check that the work finishes correctly.
-# Usage: scripts/crash-test.sh [agent|project|upgrade|prompt|write|busy|files|agent-files|jobs|schedules|webhooks|changes|live|backups|restores], or all at once without an argument.
+# Usage: scripts/crash-test.sh [agent|project|upgrade|prompt|write|busy|files|agent-files|jobs|schedules|webhooks|changes|live|backups|restores], or several at once.
+# All of them without an argument.
 # Takes about 90 seconds: a run's lease lasts 60.
 #   agent    killed during an agent's second step. The first must not run again.
 #   project  killed while a project's database is being created. Then the project is deleted again.
@@ -39,6 +40,11 @@ if [ $# -eq 0 ]; then
   # The others use so many connections that Postgres has none left with everything at once.
   for process in $short; do wait "$process" || failed=1; done
   for scenario in changes live; do "$0" $scenario & running="$running $!"; done
+  for process in $running; do wait "$process" || failed=1; done
+  exit $failed
+elif [ $# -gt 1 ]; then
+  running= failed=0
+  for scenario in "$@"; do "$0" "$scenario" & running="$running $!"; done
   for process in $running; do wait "$process" || failed=1; done
   exit $failed
 fi
@@ -286,17 +292,16 @@ case "$scenario" in
     $bin proof:start proof '{"mode":"steps"}' --project 1 --times 20 >/dev/null
     quiet=$($bin proof:start proof '{"mode":"steps"}' --project 2)
     start_worker 12
-    wait_for 15 "SELECT status = 'completed' FROM workflow_runs WHERE id = '$quiet'"
-    done=$(query "SELECT count(*) FROM workflow_runs WHERE status = 'completed'")
     wait_for 60 "SELECT count(*) = 21 FROM workflow_runs WHERE status = 'completed'"
 
     # Step two takes 4 seconds. At each start, count how many of the busy project's are running.
     most=$(query "WITH two AS (SELECT e.step_key, min(at) FILTER (WHERE moment = 'start') AS start, max(at) FILTER (WHERE moment = 'end') AS stop FROM effects e WHERE name = 'two' AND step_key NOT LIKE '$quiet%' GROUP BY 1) SELECT max((SELECT count(*) FROM two b WHERE b.start <= a.start AND b.stop > a.start)) FROM two a")
     [ "$most" = 5 ] || fail "the busy project had $most active runs, not 5"
     took=$(query "SELECT round(extract(epoch FROM max(at) - (SELECT min(at) FROM effects))::numeric, 1) FROM effects WHERE step_key LIKE '$quiet%'")
-    # In the order they were started, it would come last, after 12 seconds.
-    [ "$(query "SELECT $took < 8")" = t ] || fail "the other project's run took $took s"
-    say "PASSED: the busy project never had more than 5 active runs, and the other project's run was done after $took s, as number $done of 21"
+    # In the order they were started, all 20 would be done before it. Seconds say little on a busy computer.
+    before=$(query "SELECT count(*) FROM (SELECT max(at) AS done FROM effects WHERE name = 'three' AND moment = 'end' AND step_key NOT LIKE '$quiet%' GROUP BY step_key) r WHERE done < (SELECT max(at) FROM effects WHERE step_key LIKE '$quiet%')")
+    [ "$before" -le 10 ] || fail "$before runs of the busy project were done before the other project's, after $took s"
+    say "PASSED: the busy project never had more than 5 active runs, and the other project's run was done after $took s, as number $((before + 1)) of 21"
     ;;
   files)
     scripts/dev-storage.sh status >/dev/null || fail "run scripts/dev-storage.sh start first"

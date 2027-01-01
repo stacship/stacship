@@ -8,7 +8,7 @@ cd $work
 domain=stacship.test address=https://stacship.test first=${FIRST_VERSION:-0.1.0}
 settings=/etc/stacship/stacship.env
 fail() { echo "FAILED: $1" >&2; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::$1"; tail -40 $work/out >&2 || true; exit 1; }
-says() { grep -qF -- "$1" $work/out || fail "it doesn't say: $1"; }
+says() { grep -qF -- "$1" $work/out || fail "it doesn't say: $1, but: $(tail -n 1 $work/out | cut -c1-300)"; }
 set_to() { sed -i "s|^$1=.*|$1=$2|" $settings; }
 sql() { runuser -u postgres -- psql -X -Atq stacship -c "$1"; }
 # The certificate is one that only this test trusts.
